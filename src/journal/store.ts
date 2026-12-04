@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { requireRule, stageFor } from "../tournament/model.ts";
 import { label, recordObservation, verifyObservation } from "../evidence/timing.ts";
 import { recordPenalty } from "../scoring/race.ts";
+import { upsertHandicapTable, adoptHandicap, assignGroups } from "../scoring/handicap.ts";
 import { fileAppeal, decideAppeal } from "../review/appeals.ts";
 import { startStage, publishStage } from "../tournament/stages.ts";
 import type { State } from "../tournament/model.ts";
@@ -25,6 +26,23 @@ export function applyCommand(state: State, input: Record<string, unknown>) {
     case "publish": result = publishStage(state, stage, input, actor); break;
     case "post-briefing": result = postBriefing(state, stage, input, actor); break;
     case "retire-briefing": result = retireBriefing(state, stage, input, actor); break;
+    case "upsert-handicap-table":
+    case "save-handicap-table":
+    case "create-handicap-table":
+    case "save-handicap":
+    case "handicap-table":
+      result = upsertHandicapTable(state, stage, input, actor); break;
+    case "adopt-handicap":
+    case "adopt-handicap-table":
+    case "set-handicap-table":
+    case "use-handicap-table":
+    case "apply-handicap":
+      result = adoptHandicap(state, stage, input, actor); break;
+    case "assign-groups":
+    case "assign-group":
+    case "set-entrant-group":
+    case "set-group":
+      result = assignGroups(state, stage, input, actor); break;
     default: requireRule(false, "Unknown command", 400);
   }
   state.version++;

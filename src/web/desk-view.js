@@ -78,14 +78,37 @@ function competitor(result) {
       ]))];
 }
 
+function markNegativeCells(section, column) {
+  for (const row of section.querySelectorAll("tbody tr")) {
+    const cell = row.cells[column];
+    if (cell && cell.textContent.trim().startsWith("-")) cell.classList.add("net-negative");
+  }
+}
+
 function published(result) {
   const document = result.edition;
+  const classification = table("Official classification",
+    ["Rank", "Group rank", "Driver", "Group", "Raw", "Handicap", "Penalty", "Total", "Net",
+      "Fastest", "Timing evidence"],
+    document.rows.map((row) => [row.rank, row.groupRank ?? "—", row.entrant,
+      row.groupName ?? row.group ?? "—", ticks(row.rawMs), ticks(row.handicapMs ?? 0),
+      ticks(row.penaltyMs), ticks(row.totalMs), ticks(row.netMs), ticks(row.bestMs), names(row.evidence)]));
+  markNegativeCells(classification, 8);
   const view = [make("h3", `${result.name} · Edition ${document.number}`),
     make("p", `Published by ${document.by} · ${document.reason}`),
     make("p", `Publication recorded at meet version ${document.version} · Qualifiers: ${names(document.advance)}`),
-    table("Official classification", ["Rank", "Driver", "Raw", "Penalty", "Total", "Fastest", "Timing evidence"],
-      document.rows.map((row) => [row.rank, row.entrant, ticks(row.rawMs), ticks(row.penaltyMs), ticks(row.totalMs),
-        ticks(row.bestMs), names(row.evidence)]))];
+    classification];
+  if (document.handicap) {
+    const snapshot = document.handicap;
+    view.push(make("h3", "Handicap snapshot embedded in this printout"));
+    view.push(make("p", `${snapshot.tableId} · ${snapshot.name} · family ${snapshot.family} · revision ${snapshot.revision}`
+      + " · re-check this printed edition against these exact groups and allowances even after newer tables are adopted."));
+    view.push(table("Group allowances", ["Group ID", "Group name", "Allowance"],
+      snapshot.groups.map((group) => [group.id, group.name, ticks(group.allowanceMs)])));
+    view.push(table("Per-driver allowance applied", ["Driver", "Group", "Handicap"],
+      snapshot.assignments.map((assignment) => [assignment.entrant,
+        assignment.groupName ?? assignment.group ?? "—", ticks(assignment.handicapMs)])));
+  }
   if (result.sources.length) {
     view.push(table("Source editions used at the start",
       ["Source stage", "Edition"], result.sources.map((item) => [item.name, item.whenStarted])));

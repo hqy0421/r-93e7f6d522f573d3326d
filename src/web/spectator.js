@@ -66,13 +66,52 @@ function gridStatus(stage) {
   }
 }
 
-function resultsRows(release, names) {
+function markNegativeCells(section, column) {
+  for (const row of section.querySelectorAll("tbody tr")) {
+    const cell = row.cells[column];
+    if (cell && cell.textContent.trim().startsWith("-")) cell.classList.add("net-negative");
+  }
+}
+
+function resultsTable(release, names) {
   const qualifiers = new Set(release.advance);
-  return release.rows.map((row) => [
-    row.rank, row.entrant, names[row.entrant] ?? "",
-    seconds(row.rawMs), seconds(row.penaltyMs), seconds(row.totalMs), seconds(row.bestMs),
+  const columns = ["Rank", "Group rank", "Driver ID", "Name", "Group", "Raw", "Handicap",
+    "Penalty", "Total", "Net", "Fastest lap", "Next round"];
+  const rows = release.rows.map((row) => [
+    row.rank ?? "—",
+    row.groupRank ?? "—",
+    row.entrant,
+    names[row.entrant] ?? "",
+    row.groupName ?? row.group ?? "—",
+    seconds(row.rawMs),
+    seconds(row.handicapMs ?? 0),
+    seconds(row.penaltyMs),
+    seconds(row.totalMs),
+    seconds(row.netMs),
+    seconds(row.bestMs),
     qualifiers.has(row.entrant) ? "Qualified" : "—",
   ]);
+  const view = table("Official classification", columns, rows);
+  markNegativeCells(view, 9);
+  return view;
+}
+
+function handicapBasis(release) {
+  const snapshot = release.handicap;
+  if (!snapshot) return null;
+  const block = make("section");
+  block.className = "handicap-basis";
+  block.append(make("h3", "Handicap rules used by this edition"));
+  block.append(make("p", `${snapshot.tableId} · ${snapshot.name} · family ${snapshot.family} · revision ${snapshot.revision}. `
+    + "These group assignments and allowances are embedded in the edition; later table revisions do not change this printed result."));
+  block.append(table("Group allowances in this snapshot",
+    ["Group ID", "Group name", "Allowance deducted"],
+    snapshot.groups.map((group) => [group.id, group.name, seconds(group.allowanceMs)])));
+  block.append(table("Per-driver allowance applied",
+    ["Driver", "Group", "Group name", "Handicap"],
+    snapshot.assignments.map((assignment) => [assignment.entrant, assignment.group ?? "—",
+      assignment.groupName ?? "—", seconds(assignment.handicapMs)])));
+  return block;
 }
 
 function display(result, stage, meet) {
@@ -81,15 +120,17 @@ function display(result, stage, meet) {
   const summary = make("p", `${gridStatus(stage)} · Official edition ${release.number}`);
   const reason = make("p", `Published by ${release.by}: ${release.reason}`);
   const counts = make("p", `${release.starters.length} recorded starters · ${release.advance.length} qualifiers`);
-  const rows = table("Official classification", ["Rank", "Driver ID", "Name", "Raw", "Penalty",
-    "Total", "Fastest lap", "Next round"], resultsRows(release, meet.entrants));
-  board.replaceChildren(title, summary, reason, counts, rows, gapView(release, meet.entrants));
+  const children = [title, summary, reason, counts, resultsTable(release, meet.entrants),
+    gapView(release, meet.entrants)];
+  const basis = handicapBasis(release);
+  if (basis) children.push(basis);
+  board.replaceChildren(...children);
   if (result.sources.length) {
     board.append(installSources(result));
   }
   const note = make("p", `Edition published at meet version ${release.version}.`);
   if (release.number !== stage.history.at(-1)?.number) {
-    note.textContent += " You are viewing an earlier edition.";
+    note.textContent += " You are viewing an earlier edition, verified against the handicap table it embedded.";
   }
   board.append(note);
   addTableExports(board);

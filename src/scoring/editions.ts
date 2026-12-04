@@ -33,10 +33,14 @@ function difference(entrant: string, before: Row | null, after: Row | null): Row
   const droppedEvidence = setDiff(before?.evidence ?? [], after?.evidence ?? []);
   if (gainedEvidence.length || droppedEvidence.length) changes.push("timing evidence");
   const rankChange = before?.rank != null && after?.rank != null ? after.rank - before.rank : null;
-  const timeChange = before && after ? after.totalMs - before.totalMs : null;
+  const beforeNet = before?.netMs ?? before?.totalMs ?? null;
+  const afterNet = after?.netMs ?? after?.totalMs ?? null;
+  const timeChange = beforeNet !== null && afterNet !== null ? afterNet - beforeNet : null;
   if (rankChange) changes.push("rank");
   if (before?.rawMs !== after?.rawMs) changes.push("raw time");
   if (before?.penaltyMs !== after?.penaltyMs) changes.push("penalty time");
+  if ((before?.handicapMs ?? 0) !== (after?.handicapMs ?? 0)) changes.push("handicap allowance");
+  if ((before?.group ?? null) !== (after?.group ?? null)) changes.push("group assignment");
   const leftPenalties = before?.penalties.map((item) => `${item.id}:${item.ms}`).join("|");
   const rightPenalties = after?.penalties.map((item) => `${item.id}:${item.ms}`).join("|");
   if (leftPenalties !== rightPenalties) changes.push("penalty evidence");

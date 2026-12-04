@@ -1,10 +1,13 @@
 import { make } from "./report-view.js";
 
+const timeOf = (row) => row.netMs ?? row.totalMs;
+
 function spread(rows) {
-  const ranked = rows.filter((item) => item.rank !== null && Number.isFinite(item.totalMs));
+  const ranked = rows.filter((item) => item.rank !== null && Number.isFinite(timeOf(item)));
   if (!ranked.length) return null;
   const leader = ranked.reduce((first, row) => row.rank < first.rank ? row : first);
-  const differences = ranked.map((item) => ({ id: item.entrant, gap: item.totalMs - leader.totalMs, rank: item.rank }));
+  const leaderTime = timeOf(leader);
+  const differences = ranked.map((item) => ({ id: item.entrant, gap: timeOf(item) - leaderTime, rank: item.rank }));
   const maximum = differences.reduce((value, item) => Math.max(value, item.gap), 0);
   return { leader, maximum, differences };
 }
@@ -18,7 +21,7 @@ export function gapView(edition, names) {
     wrapper.append(make("p", "No published rank in this edition."));
     return wrapper;
   }
-  wrapper.append(make("p", `Compared with ${names[data.leader.entrant] ?? data.leader.entrant}'s official total.`));
+  wrapper.append(make("p", `Compared with ${names[data.leader.entrant] ?? data.leader.entrant}'s official net (raw laps + penalties − group handicap).`));
   const items = make("ul");
   for (const row of data.differences) {
     const item = make("li");

@@ -33,10 +33,32 @@ function table(headers, rows) {
   return result;
 }
 
+function markNegativeCells(grid, column) {
+  for (const row of grid.tBodies[0]?.rows ?? []) {
+    const cell = row.cells[column];
+    if (cell && cell.textContent.trim().startsWith("-")) cell.classList.add("net-negative");
+  }
+}
+
 function scores(rows) {
-  return table(["Rank", "Entrant", "Raw ms", "Penalty ms", "Total ms", "Best lap ms", "Timing evidence"],
-    rows.map((row) => [row.rank ?? "—", displayEntrant(row.entrant), row.rawMs, row.penaltyMs,
-      row.totalMs, row.bestMs ?? "—", row.missing.length ? `Missing laps ${row.missing.join(", ")}` : row.evidence.join(", ")]));
+  const grid = table(["Rank", "Group rank", "Entrant", "Group", "Raw ms", "Handicap ms",
+    "Penalty ms", "Total ms", "Net ms", "Best lap ms", "Timing evidence"],
+    rows.map((row) => [row.rank ?? "—", row.groupRank ?? "—", displayEntrant(row.entrant),
+      row.groupName ?? row.group ?? "—", row.rawMs, row.handicapMs ?? 0, row.penaltyMs,
+      row.totalMs, row.netMs, row.bestMs ?? "—",
+      row.missing.length ? `Missing laps ${row.missing.join(", ")}` : row.evidence.join(", ")]));
+  markNegativeCells(grid, 8);
+  return grid;
+}
+
+function handicapNote(record) {
+  const snapshot = record.handicap;
+  if (!snapshot) return null;
+  const allowances = snapshot.groups.map((group) => `${group.id}=${group.allowanceMs}ms`).join(", ");
+  const note = node("p", `Handicap basis · ${snapshot.tableId} rev${snapshot.revision} · ${snapshot.name} `
+    + `(${allowances}). Snapshot embedded in edition ${record.number}; old printouts stay verifiable after table changes.`);
+  note.className = "handicap-note";
+  return note;
 }
 
 function publication(record) {
@@ -45,7 +67,10 @@ function publication(record) {
     container.append(node("p", "This stage has no official results yet."));
     return container;
   }
-  container.append(node("p", `Edition ${record.number} · ${record.by} · ${record.reason}`), scores(record.rows),
+  container.append(node("p", `Edition ${record.number} · ${record.by} · ${record.reason}`));
+  const note = handicapNote(record);
+  if (note) container.append(note);
+  container.append(scores(record.rows),
     node("p", `Published qualifiers · ${listEntrants(record.advance)}`));
   return container;
 }

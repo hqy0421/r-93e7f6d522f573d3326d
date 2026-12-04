@@ -1,8 +1,49 @@
 import { effectiveStarters, requireRule } from "../tournament/model.ts";
 import { label } from "../evidence/timing.ts";
-import type { Observation, Penalty, State, Stage, Row } from "../tournament/model.ts";
+import { adoptedTable, allowanceFor, groupOf, tableSummary } from "./handicap.ts";
+import type { Observation, Penalty, State, Stage, Row, HandicapTable } from "../tournament/model.ts";
 
 export const penaltyRules = { "track-limit": 4_000, "unsafe-release": 9_000 } as const;
+
+/**
+ * Single ordering basis shared by the live projection, the read-only penalty
+ * trial, scenario comparisons and every official publication.
+ *
+ * 1. incomplete grids (missing laps) are never ranked;
+ * 2. adjusted net time (raw + penalties - group handicap), negatives included;
+ * 3. fastest lap (the pre-existing tie basis when net values tie);
+ * 4. entrant id as the final deterministic tie-break.
+ */
+export function rankRows(rows: Row[]): void {
+  rows.sort((a, b) => Number(Boolean(a.missing.length)) - Number(Boolean(b.missing.length))
+    || a.netMs - b.netMs
+    || (a.bestMs ?? Infinity) - (b.bestMs ?? Infinity)
+    || a.entrant.localeCompare(b.entrant, "en"));
+  let overall = 0;
+  const groupCounters = new Map<string, number>();
+  for (const row of rows) {
+    if (row.missing.length) {
+      row.rank = null;
+      row.groupRank = null;
+      continue;
+    }
+    overall += 1;
+    row.rank = overall;
+    if (row.group) {
+      const next = (groupCounters.get(row.group) ?? 0) + 1;
+      groupCounters.set(row.group, next);
+      row.groupRank = next;
+    } else {
+      row.groupRank = null;
+    }
+  }
+}
+
+export const rankingBasis = {
+  primary: "netMs",
+  tieBreaks: ["bestMs", "entrantId"],
+  note: "Net = raw lap sum + effective penalties - group handicap. Equal net is split by fastest lap then entrant id; the same comparator powers trials and official editions.",
+} as const;
 
 export function recordPenalty(state: State, stage: Stage, input: Record<string, unknown>, actor: string) {
   requireRule(stage.state === "running", "Penalties can only be recorded for a running stage");
@@ -41,8 +82,16 @@ export function effectiveBasis(state: State, stage: Stage) {
   return { laps, penalties };
 }
 
-export function project(state: State, stage: Stage, trial?: { entrant: string; code: keyof typeof penaltyRules }) {
+export type PenaltyTrial = { entrant: string; code: keyof typeof penaltyRules };
+
+export function project(
+  state: State,
+  stage: Stage,
+  trial?: PenaltyTrial,
+  tableOverride?: HandicapTable | null,
+) {
   const { laps, penalties } = effectiveBasis(state, stage);
+  const table = tableOverride === undefined ? adoptedTable(state, stage) : tableOverride;
   const rows = effectiveStarters(state, stage).map((entrant): Row => {
     const observations = [];
     const missing = [];
@@ -56,14 +105,22 @@ export function project(state: State, stage: Stage, trial?: { entrant: string; c
     if (trial?.entrant === entrant) entries.push({ id: "trial", ms: penaltyRules[trial.code] });
     const rawMs = observations.reduce((sum, item) => sum + item.ms, 0);
     const penaltyMs = entries.reduce((sum, item) => sum + item.ms, 0);
-    return { entrant, rank: null, rawMs, penaltyMs, totalMs: rawMs + penaltyMs,
+    const group = groupOf(state, entrant);
+    const handicapMs = allowanceFor(table, group?.id ?? null);
+    const totalMs = rawMs + penaltyMs;
+    return {
+      entrant, rank: null, rawMs, penaltyMs, totalMs,
+      handicapMs, netMs: totalMs - handicapMs,
       bestMs: observations.length ? Math.min(...observations.map((item) => item.ms)) : null,
-      evidence: observations.map((item) => item.id), penalties: entries, missing };
+      group: group?.id ?? null, groupName: group?.name ?? null, groupRank: null,
+      evidence: observations.map((item) => item.id), penalties: entries, missing,
+    };
   });
-  rows.sort((a, b) => Number(Boolean(a.missing.length)) - Number(Boolean(b.missing.length))
-    || a.totalMs - b.totalMs || (a.bestMs ?? Infinity) - (b.bestMs ?? Infinity)
-    || a.entrant.localeCompare(b.entrant, "en"));
-  rows.forEach((item, index) => { if (!item.missing.length) item.rank = index + 1; });
-  return { rows, advance: rows.filter((row) => row.rank !== null).slice(0, stage.rule.advance).map((row) => row.entrant) };
+  rankRows(rows);
+  return {
+    rows,
+    advance: rows.filter((row) => row.rank !== null).slice(0, stage.rule.advance).map((row) => row.entrant),
+    handicap: tableSummary(table),
+    rankingBasis,
+  };
 }
-

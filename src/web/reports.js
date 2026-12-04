@@ -44,7 +44,8 @@ const definition = {
     { name: "actor", label: "Operator", optional: true },
     { name: "kind", label: "Command", options: [["", "Any command"], ["observe", "Time recorded"], ["verify", "Verified"],
       ["penalize", "Penalty"], ["appeal", "Appeal filed"], ["decide", "Decided"], ["publish", "Published"],
-      ["start", "Confirmed starters"]] },
+      ["start", "Confirmed starters"], ["upsert-handicap-table", "Handicap table saved"],
+      ["adopt-handicap", "Handicap table adopted"], ["assign-groups", "Group assignment changed"]] },
     { name: "limit", label: "Page size", type: "number", min: 1, max: 100, value: 25 },
   ],
 };

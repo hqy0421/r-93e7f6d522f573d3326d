@@ -10,6 +10,8 @@ import { penaltyRules, project } from "../scoring/race.ts";
 import { hasMeetReport, meetReport } from "./reports.ts";
 import { operationAvailable, serveOperation } from "./operations.ts";
 import { evaluateScenarios } from "../review/scenarios.ts";
+import { evaluateHandicapBench, handicapBoard } from "../review/handicap-bench.ts";
+import { tableById } from "../scoring/handicap.ts";
 import { label } from "../evidence/timing.ts";
 import { previewTimingSheet } from "../evidence/timing-sheet.ts";
 
@@ -28,6 +30,8 @@ const assets = new Map([
   ["/spectator.js", ["spectator.js", "text/javascript; charset=utf-8"]],
   ["/result-gaps.js", ["result-gaps.js", "text/javascript; charset=utf-8"]],
   ["/scenarios.js", ["scenarios.js", "text/javascript; charset=utf-8"]],
+  ["/handicap", ["handicap.html", "text/html; charset=utf-8"]],
+  ["/handicap.js", ["handicap.js", "text/javascript; charset=utf-8"]],
   ["/timing-sheet", ["timing-import.html", "text/html; charset=utf-8"]],
   ["/timing-import.js", ["timing-import.js", "text/javascript; charset=utf-8"]],
   ["/style.css", ["style.css", "text/css; charset=utf-8"]],
@@ -59,8 +63,9 @@ export function createApp(journal = new Journal(sample())) {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
       if (req.method === "GET" && assets.has(url.pathname)) {
         const [file, type] = assets.get(url.pathname)!;
+        const body = readFileSync(new URL(`../web/${file}`, import.meta.url));
         res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store" });
-        res.end(readFileSync(new URL(`../web/${file}`, import.meta.url)));
+        res.end(body);
         return;
       }
       if (req.method === "GET" && operationAvailable(url.pathname)) {
@@ -82,7 +87,22 @@ export function createApp(journal = new Journal(sample())) {
         const code = url.searchParams.get("code");
         requireRule(effectiveStarters(state, stage).includes(entrant), "Entrant is not eligible for this trial");
         requireRule(code === "track-limit" || code === "unsafe-release", "Unknown penalty code");
-        sendJSON(res, 200, { stage: stage.rule.id, version: state.version, ...project(state, stage, { entrant, code }), penaltyMs: penaltyRules[code] });
+        const tableParam = url.searchParams.get("table");
+        const table = tableParam ? tableById(state, tableParam) : null;
+        requireRule(!tableParam || table, "Unknown handicap table", 404);
+        sendJSON(res, 200, {
+          stage: stage.rule.id, version: state.version,
+          ...project(state, stage, { entrant, code }, tableParam ? table : undefined), penaltyMs: penaltyRules[code],
+        });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/handicap/board") {
+        sendJSON(res, 200, handicapBoard(journal.read(), url));
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/handicap/bench") {
+        const input = await objectBody(req);
+        sendJSON(res, 200, evaluateHandicapBench(journal.read(), input));
         return;
       }
       if (req.method === "POST" && url.pathname === "/api/operations/scenarios") {

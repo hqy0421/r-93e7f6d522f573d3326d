@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Handicap bench · 让时试算 · ScoreAppeal</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <strong>ScoreAppeal</strong>
+    <a href="/">Race control</a>
+    <a href="/results">Official results</a>
+    <a href="/scenarios">Penalty scenarios</a>
+    <a href="/stewards">Steward desk</a>
+    <a href="/reports">Reports</a>
+  </header>
+  <main>
+    <h1>Group handicap bench · 组别让时并看试算</h1>
+    <p class="lead">Exhibition (表演组) and racing (竞速组) drivers share a stage. Classification uses
+      <strong>net = raw laps + penalties − group handicap</strong>; negative nets are ranked normally and equal
+      nets are split by fastest lap, then entrant ID — the same basis as the penalty trial and every official edition.
+      Trials never change the meet; adopting a table and publishing does.</p>
+
+    <section aria-labelledby="rules-title">
+      <h2 id="rules-title">Handicap rule tables · 让时表（频繁调整时逐版追加）</h2>
+      <form id="table-form">
+        <label>Table name <input name="name" maxlength="90" required placeholder="e.g. December group allowances"></label>
+        <label>Issuing stage (ledger context)
+          <select name="stage" id="context-stage" required></select>
+        </label>
+        <label>Operator <input name="actor" maxlength="90" required value="Rules desk"></label>
+        <fieldset id="group-inputs" class="group-inputs"></fieldset>
+        <button type="submit">Save new table revision</button>
+      </form>
+      <p id="table-message" role="status"></p>
+      <div id="tables-list"></div>
+    </section>
+
+    <section aria-labelledby="bench-title">
+      <h2 id="bench-title">Multi-stage trial · 几个赛段并看试算</h2>
+      <p>Choose a table per stage and run the read-only comparison. The “current” column is the stage’s adopted
+        table; the trial column uses your selection.</p>
+      <form id="bench-controls">
+        <label>Bench operator <input id="bench-actor" maxlength="90" value="Results desk"></label>
+        <button type="button" id="run-bench">Run all-stage trial</button>
+        <p id="bench-status" role="status"></p>
+      </form>
+      <div id="bench-cards"></div>
+    </section>
+  </main>
+  <script type="module" src="/handicap.js"></script>
+</body>
+</html>

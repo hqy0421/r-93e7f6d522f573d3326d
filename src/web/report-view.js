@@ -113,8 +113,12 @@ function editions(report) {
   return [
     make("p", `Gained qualification: ${list(report.gainedQualification)} · Lost qualification: ${list(report.lostQualification)}`),
     table(`Edition ${report.before} compared with ${report.after}`,
-      ["Driver", "Old rank", "New rank", "Time change", "Differences", "New evidence", "Dropped evidence"],
-      report.changed.map((row) => [row.entrant, row.before?.rank, row.after?.rank, time(row.timeChange),
+      ["Driver", "Old rank", "New rank", "Old net", "New net", "Net change", "Rule changes",
+        "Differences", "New evidence", "Dropped evidence"],
+      report.changed.map((row) => [row.entrant, row.before?.rank ?? "—", row.after?.rank ?? "—",
+        time(row.before?.netMs ?? row.before?.totalMs), time(row.after?.netMs ?? row.after?.totalMs),
+        row.timeChange == null ? "—" : `${row.timeChange > 0 ? "+" : ""}${time(row.timeChange)}`,
+        list(row.changes.filter((change) => change === "handicap allowance" || change === "group assignment")),
         list(row.changes), list(row.gainedEvidence), list(row.droppedEvidence)])),
   ];
 }

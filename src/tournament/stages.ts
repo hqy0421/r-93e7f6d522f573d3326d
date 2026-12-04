@@ -1,6 +1,7 @@
 import { effectiveStarters, requireRule, stageFor } from "./model.ts";
 import { label } from "../evidence/timing.ts";
 import { project } from "../scoring/race.ts";
+import { adoptedTable, handicapSnapshot, tableById, tableSummary } from "../scoring/handicap.ts";
 import type { Publication, State, Stage } from "./model.ts";
 
 function current(stage: Stage) {
@@ -27,6 +28,7 @@ export function publishStage(state: State, stage: Stage, input: Record<string, u
   const publication: Publication = {
     number: stage.history.length + 1, version: state.version + 1, rows, advance,
     starters: stage.starters.slice(), by: actor, reason,
+    handicap: handicapSnapshot(state, stage, rows),
   };
   stage.history.push(publication);
   stage.state = "completed";
@@ -40,8 +42,11 @@ export function stageView(state: State, stage: Stage) {
   const starters = effectiveStarters(state, stage);
   const missing = expected.filter((id) => !starters.includes(id));
   const extra = starters.filter((id) => !expected.includes(id));
+  const live = project(state, stage);
   return {
-    ...stage, expected, starters, official: current(stage), live: project(state, stage),
+    ...stage, expected, starters, official: current(stage), live,
+    handicapAdoption: stage.handicap ?? null,
+    handicapTable: tableSummary(tableById(state, stage.handicap?.tableId ?? null)),
     discrepancy: missing.length || extra.length ? { missing, extra } : null,
     ready: stage.state === "scheduled" && expected.length > 0
       && stage.rule.sources.every((id) => current(stageFor(state, id))),
@@ -52,6 +57,13 @@ export function stageView(state: State, stage: Stage) {
 }
 
 export function overview(state: State) {
-  return { version: state.version, entrants: state.entrants, stages: state.stages.map((stage) => stageView(state, stage)) };
+  return {
+    version: state.version,
+    entrants: state.entrants,
+    groups: state.groups ?? [],
+    entrantGroups: state.entrantGroups ?? {},
+    handicapTables: (state.handicapTables ?? []).map((table) => tableSummary(table)),
+    stages: state.stages.map((stage) => stageView(state, stage)),
+  };
 }
 

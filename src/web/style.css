@@ -37,10 +37,34 @@ textarea { padding: .5rem; font: inherit; border: 1px solid #83999a; border-radi
 .briefing { padding-block: .6rem; border-top: 1px solid #d6e3e6; }
 .briefing p { white-space: pre-wrap; overflow-wrap: anywhere; }
 #desk-output .screen-action { margin-right: .5rem; }
+
+/* Group handicap views */
+.net-negative { color: #0a6b3c; font-weight: 700; }
+.handicap-note { background: #eef7f2; border-left: .35rem solid #185a4a; padding: .55rem .8rem; border-radius: .25rem; }
+.handicap-basis { border: none; padding: 0; margin-block: .6rem; background: transparent; }
+.handicap-basis h3 { margin-top: 1rem; }
+.group-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .75rem 1rem;
+  border: 1px solid #d6e3e6; border-radius: .45rem; padding: .85rem 1rem 1rem; margin: .25rem 0; }
+.group-inputs legend { padding: 0 .4rem; font-weight: 700; }
+#table-form .group-inputs { flex-basis: 100%; width: 100%; }
+#bench-controls #bench-status { flex-basis: 100%; margin: .2rem 0 0; min-height: 1.2em; }
+.bench-card { border-left: .35rem solid #185a4a; }
+.bench-controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin: .75rem 0; }
+.bench-controls label { min-width: 13rem; }
+.bench-controls input[name="reason"] { min-width: 16rem; max-width: 30rem; }
+.primary-action { background: #185a4a; border-color: #185a4a; color: #fff; }
+.bench-card .warning { margin: .35rem 0; }
+.bench-card .bench-hint { font-size: .85rem; color: #41565b; margin: .35rem 0; }
+
 @media print {
   body { background: white; }
   body > header, #query-panel, #desk-nav, #briefing-editor, .screen-action { display: none; }
   #desk-output { border: none; }
+  section, .data-report .table-scroll { overflow: visible; }
+  table { font-size: .78rem; min-width: 0; }
+  th, td { padding: .25rem .35rem; }
   th { background: none; }
   tr { break-inside: avoid; }
+  .net-negative { color: #000; }
+  .bench-card, .handicap-basis { break-inside: avoid; }
 }
